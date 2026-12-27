@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
     static final String PREF="miftah_eq";
     static final int BG=0xFF080E1B, PANEL=0xFF121D31, PANEL2=0xFF1A2942;
     static final int CYAN=0xFF20D9E8, PURPLE=0xFF9275FF, MUTED=0xFF91A2BC;
-    static final String[] FREQ={"31","62","125","250","500","1k","2k","4k","8k","16k"};
+    static final String[] FREQ={"31","62","125","250","500","1","2","4","8","16"};
     static final int[] DEFAULTS={0,0,0,0,0,0,0,0,0,0};
     static final String[] PRESETS={"Custom","Flat","Deep Bass","Bass & Vocal","Pop","Rock","Jazz","Classical","Dance","Vocal"};
     static final int[][] PRESET_DB={
@@ -53,6 +53,9 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildScreen();
         updateServiceStatus();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 78);
+        }
     }
 
     GradientDrawable bg(int color,int radius) {
@@ -80,7 +83,7 @@ public class MainActivity extends Activity {
         TextView eyebrow=label("MIFTAH  /  AUDIO LAB",11,CYAN,true);page.addView(eyebrow);
         TextView title=label("Equalizer Pro",32,Color.WHITE,true);
         LinearLayout.LayoutParams titleP=new LinearLayout.LayoutParams(-1,-2);titleP.topMargin=dp(3);page.addView(title,titleP);
-        TextView tagline=label("Make every frequency feel right.",14,MUTED,false);page.addView(tagline);
+        TextView tagline=label("Deep bass. Clear mids. Natural vocals.",14,MUTED,false);page.addView(tagline);
 
         FrameLayout hero=new FrameLayout(this);hero.setBackground(bg(PANEL2,22));hero.setClipToOutline(true);
         LinearLayout.LayoutParams heroP=new LinearLayout.LayoutParams(-1,dp(155));heroP.topMargin=dp(18);page.addView(hero,heroP);
@@ -107,8 +110,11 @@ public class MainActivity extends Activity {
         for(int i=0;i<PRESETS.length;i++){final int index=i;TextView chip=label(PRESETS[i],12,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(14),dp(10),dp(14),dp(10));chip.setBackground(bg(i==0?0xFF25445A:PANEL2,22));LinearLayout.LayoutParams c=new LinearLayout.LayoutParams(-2,-2);c.rightMargin=dp(8);chips.addView(chip,c);chip.setOnClickListener(v->applyPreset(index));}
         hsv.addView(chips);page.addView(hsv);
 
-        section("10-band equalizer","Fine control from sub-bass to air frequencies.");
-        bandList=vertical();bandList.setPadding(dp(14),dp(8),dp(14),dp(8));bandList.setBackground(bg(PANEL,18));LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,-2);blp.topMargin=dp(8);page.addView(bandList,blp);
+        section("10-band equalizer","Geser setiap band ke atas atau bawah. Scroll untuk melihat semua 10 band.");
+        HorizontalScrollView bandsScroll=new HorizontalScrollView(this);bandsScroll.setHorizontalScrollBarEnabled(false);bandsScroll.setFillViewport(false);
+        bandList=horizontal();bandList.setGravity(Gravity.CENTER_VERTICAL);bandList.setPadding(dp(12),dp(12),dp(12),dp(12));bandList.setBackground(bg(PANEL,18));
+        bandsScroll.addView(bandList,new HorizontalScrollView.LayoutParams(-2,-2));
+        LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,-2);blp.topMargin=dp(8);page.addView(bandsScroll,blp);
         for(int i=0;i<10;i++) addBand(i);
 
         section("Bass boost","Add weight without losing definition.");
@@ -128,22 +134,48 @@ public class MainActivity extends Activity {
     }
 
     void addBand(int index){
-        LinearLayout row=horizontal();row.setPadding(0,dp(5),0,dp(5));
-        LinearLayout nameBox=vertical();nameBox.setGravity(Gravity.CENTER_VERTICAL);
-        String unit=index<5?"Hz":"kHz";String value=FREQ[index];
-        nameBox.addView(label(value,12,Color.WHITE,true));nameBox.addView(label(unit,9,MUTED,false));
-        row.addView(nameBox,new LinearLayout.LayoutParams(dp(42),dp(46)));
-        SeekBar seek=new SeekBar(this);seek.setMax(24);seek.setProgress(currentDb[index]+12);
+        LinearLayout col=vertical();col.setGravity(Gravity.CENTER_HORIZONTAL);col.setPadding(dp(4),dp(2),dp(4),dp(2));
+        LinearLayout.LayoutParams colP=new LinearLayout.LayoutParams(dp(58),-2);colP.rightMargin=dp(3);bandList.addView(col,colP);
+        String unit=index<5?"Hz":"kHz";
+        TextView value=label(formatDb(currentDb[index]),10,CYAN,true);value.setGravity(Gravity.CENTER);col.addView(value,new LinearLayout.LayoutParams(-1,dp(22)));
+        VerticalSeekBar seek=new VerticalSeekBar(this);seek.setMax(24);seek.setProgress(currentDb[index]+12);
         seek.setProgressTintList(ColorStateList.valueOf(index<3?CYAN:PURPLE));seek.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
-        row.addView(seek,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView db=label(formatDb(currentDb[index]),11,MUTED,true);db.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);row.addView(db,new LinearLayout.LayoutParams(dp(38),-1));
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(42),dp(172));sp.gravity=Gravity.CENTER;col.addView(seek,sp);
+        TextView freq=label(FREQ[index]+"
+"+unit,11,Color.WHITE,true);freq.setGravity(Gravity.CENTER);col.addView(freq,new LinearLayout.LayoutParams(-1,dp(34)));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar s,int p,boolean from){int val=p-12;currentDb[index]=val;db.setText(formatDb(val));if(from)saveAndUpdate();}
-            public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){}
+            public void onProgressChanged(SeekBar b,int progress,boolean from){int val=progress-12;currentDb[index]=val;value.setText(formatDb(val));if(from)saveAndUpdate();}
+            public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){}
         });
-        bandList.addView(row);
-        if(index<9){View divider=new View(this);divider.setBackgroundColor(0xFF25344B);bandList.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));}
     }
+
+    // A real vertical slider; no rotation of the whole screen or layout.
+    class VerticalSeekBar extends SeekBar {
+        VerticalSeekBar(Context context){super(context);setRotation(0);}
+        @Override protected synchronized void onMeasure(int widthMeasureSpec,int heightMeasureSpec){
+            super.onMeasure(heightMeasureSpec,widthMeasureSpec);
+            setMeasuredDimension(getMeasuredHeight(),getMeasuredWidth());
+        }
+        @Override protected void onDraw(Canvas canvas){
+            canvas.rotate(-90);canvas.translate(-getHeight(),0);super.onDraw(canvas);
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent event){
+            if(!isEnabled())return false;
+            switch(event.getAction()){
+                case MotionEvent.ACTION_DOWN:case MotionEvent.ACTION_MOVE:case MotionEvent.ACTION_UP:
+                    float y=event.getX();
+                    setProgress(getMax()-(int)(getMax()*y/Math.max(1,getWidth())));
+                    onSizeChanged(getWidth(),getHeight(),0,0);
+                    if(event.getAction()==MotionEvent.ACTION_UP) {setPressed(false);performClick();}
+                    else setPressed(true);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:setPressed(false);return true;
+            }
+            return true;
+        }
+        @Override public boolean performClick(){super.performClick();return true;}
+    }
+
     String formatDb(int v){return (v>0?"+":"")+v+" dB";}
 
     SeekBar effectCard(String title,String desc,String key,int initial){
@@ -159,7 +191,7 @@ public class MainActivity extends Activity {
 
     void applyPreset(int n){
         for(int i=0;i<10;i++){currentDb[i]=PRESET_DB[n][i];prefs.edit().putInt("eq"+i,currentDb[i]).apply();}
-        for(int i=0;i<bandList.getChildCount();i+=2){View row=bandList.getChildAt(i);if(row instanceof LinearLayout){SeekBar b=(SeekBar)((LinearLayout)row).getChildAt(1);b.setProgress(currentDb[i/2]+12);}}
+        for(int i=0;i<10;i++){LinearLayout col=(LinearLayout)bandList.getChildAt(i);VerticalSeekBar b=(VerticalSeekBar)col.getChildAt(1);b.setProgress(currentDb[i]+12);((TextView)col.getChildAt(0)).setText(formatDb(currentDb[i]));}
         if(n==2||n==3){prefs.edit().putInt("bass",n==2?85:60).apply();if(bassSeek!=null)bassSeek.setProgress(n==2?85:60);}
         if(n==9){prefs.edit().putInt("wide",35).apply();if(wideSeek!=null)wideSeek.setProgress(35);}
         prefs.edit().putString("preset",PRESETS[n]).apply();sendUpdate();

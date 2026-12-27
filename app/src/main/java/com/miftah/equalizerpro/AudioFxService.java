@@ -96,20 +96,14 @@ public class AudioFxService extends Service {
                 if (equalizer == null) equalizer = new Equalizer(0, 0);
                 short[] range = equalizer.getBandLevelRange();
                 short bands = equalizer.getNumberOfBands();
+                int[] values = new int[hz.length];
+                for (int i = 0; i < values.length; i++) values[i] = prefs.getInt("eq" + i, 0);
+                // Interpolate the 10 UI bands onto the actual number/frequencies
+                // exposed by the phone (many phones expose only 5 hardware bands).
                 for (short band = 0; band < bands; band++) {
-                    int centerHz = equalizer.getCenterFreq(band) / 1000;
-                    int nearest = 0;
-                    int distance = Integer.MAX_VALUE;
-                    for (int i = 0; i < hz.length; i++) {
-                        int diff = Math.abs(centerHz - hz[i]);
-                        if (diff < distance) {
-                            distance = diff;
-                            nearest = i;
-                        }
-                    }
-                    int db = prefs.getInt("eq" + nearest, 0);
-                    short level = (short) Math.max(range[0],
-                            Math.min(range[1], db * 100));
+                    double centerHz = Math.max(1.0, equalizer.getCenterFreq(band) / 1000.0);
+                    double db = interpolateLogFrequency(hz, values, centerHz);
+                    short level = (short) Math.max(range[0], Math.min(range[1], Math.round((float) db * 100)));
                     equalizer.setBandLevel(band, level);
                 }
                 equalizer.setEnabled(true);
@@ -145,6 +139,23 @@ public class AudioFxService extends Service {
         } else {
             releaseVirtualizer();
         }
+    }
+
+
+    private double interpolateLogFrequency(int[] frequencies, int[] values, double hz) {
+        if (hz <= frequencies[0]) return values[0];
+        int last = frequencies.length - 1;
+        if (hz >= frequencies[last]) return values[last];
+        double x = Math.log(hz);
+        for (int i = 0; i < last; i++) {
+            double x0 = Math.log(frequencies[i]);
+            double x1 = Math.log(frequencies[i + 1]);
+            if (x >= x0 && x <= x1) {
+                double t = (x - x0) / (x1 - x0);
+                return values[i] + (values[i + 1] - values[i]) * t;
+            }
+        }
+        return 0;
     }
 
     private void releaseEqualizer() {

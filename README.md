@@ -1,33 +1,39 @@
-# Miftah Equalizer Pro 2.0
+# Miftah Equalizer Pro 2.2
 
-Android native Java audio equalizer app.
+Aplikasi Android native berbasis Java untuk pengaturan equalizer dan efek audio bawaan Android.
 
-## Build APK with GitHub Actions
-1. Upload the project contents to the repository.
-2. Open the **Actions** tab.
-3. Select **Build Miftah Equalizer Pro APK**.
-4. Wait for the build to succeed.
-5. Download the `Miftah-Equalizer-Pro-APK` artifact.
-6. Extract the ZIP to get `app-debug.apk` and its SHA-256 checksum.
+## Build APK melalui GitHub Actions
+1. Upload seluruh isi repository ke branch `main` (pertahankan folder `.github/workflows`).
+2. Buka tab **Actions**.
+3. Pilih **Build Miftah Equalizer Pro APK**.
+4. Tunggu sampai job `build` bertanda centang hijau.
+5. Buka halaman run tersebut, lalu pada bagian **Artifacts** unduh `Miftah-Equalizer-Pro-APK`.
+6. Ekstrak ZIP artifact untuk memperoleh `app-debug.apk` dan file checksum `.sha256`.
 
-## Battery and background behavior
-- The audio service runs only after the user presses START.
-- The foreground notification includes a STOP action.
-- The service releases BassBoost and Virtualizer when their controls are zero.
-- The equalizer DSP is released when all 10 bands are flat.
-- The visualizer is screen-only, uses a reduced capture rate and smaller FFT buffer, and is released when the app is minimized.
-- Press STOP in the app or in the persistent notification to stop the audio service.
+## Perubahan 2.2
+- UI equalizer 10-band menggunakan slider vertikal dan panel horizontal yang dapat digeser.
+- Preset suara, Bass Boost, Virtualizer, dan visualizer tetap tersedia.
+- Nilai 10 band dipetakan dengan interpolasi ke jumlah band hardware yang benar-benar disediakan HP (misalnya 5 band).
+- Audio service berjalan setelah pengguna menekan START; tombol STOP tersedia di aplikasi dan notifikasi.
+- Visualizer hanya berjalan saat layar aplikasi terlihat dan dilepas ketika aplikasi diminimize.
+- Meminta izin notifikasi Android 13+ agar kontrol STOP di notifikasi dapat ditampilkan.
 
-## Privacy and security
-- No INTERNET permission is declared.
-- No analytics, ads, account sign-in, or third-party runtime SDKs are included.
-- Android backup is disabled.
-- Microphone/audio-capture permission is requested only for the on-screen visualizer. Denying it should not prevent the equalizer service from being used.
-- The GitHub Actions build generates a SHA-256 checksum for the APK. This helps verify that a downloaded APK matches the build artifact; it is not a malware certification.
+## Baterai dan latar belakang
+Service tidak menjalankan animasi visualizer di latar belakang. Efek DSP hanya diaktifkan sesuai pengaturan; efek yang bernilai nol dilepas. Walaupun begitu, konsumsi daya dan suhu tetap bergantung pada perangkat, sistem Android, volume, dan implementasi audio vendor.
 
-## Android compatibility notes
-- Audio effects use Android's built-in `android.media.audiofx` APIs and session 0. Global audio processing is device/firmware dependent; some Android versions and manufacturers restrict it.
-- The app cannot guarantee effects for every third-party music/video app.
-- Foreground service notifications and battery restrictions are controlled by Android and the phone manufacturer.
-- Debug APK is for testing and is not a Play Store release.
-- Sideloaded apps can still trigger Android's standard unknown-source warning. Do not disable Play Protect to install this app.
+## Kompatibilitas audio (penting)
+Aplikasi memakai `android.media.audiofx` dan audio session 0 untuk mencoba menerapkan efek ke output audio. Dukungan pemrosesan global berbeda antar merek/versi Android. Beberapa perangkat membatasi atau mengabaikan efek global; aplikasi tidak dapat menjamin equalizer memengaruhi semua aplikasi pemutar musik. Uji dengan pemutar musik dan perangkat Anda.
+
+## Privasi dan keamanan
+- Tidak meminta izin INTERNET dan tidak menyertakan iklan, analitik, login, atau SDK runtime pihak ketiga.
+- Backup Android dinonaktifkan.
+- Izin RECORD_AUDIO digunakan untuk visualizer saat layar aplikasi dibuka; izin dapat ditolak tanpa sengaja mematikan service equalizer.
+- Workflow menghasilkan checksum SHA-256 untuk membantu memeriksa integritas file hasil unduhan. Checksum bukan sertifikasi bebas malware.
+- APK debug bukan rilis Play Store dan Android mungkin menampilkan peringatan instalasi dari sumber luar. Jangan mematikan Play Protect untuk memasangnya.
+
+## Ikon aplikasi
+Ikon foto pribadi belum diganti pada paket ini. Tambahkan file foto yang disetujui pemilik sebagai aset launcher sebelum build final.
+
+
+## Ikon aplikasi
+Ikon launcher menggunakan foto yang diberikan pemilik aplikasi. Resource tersedia untuk density mdpi sampai xxxhdpi serta adaptive icon Android 8.0+.
